@@ -252,14 +252,13 @@ async def search_item_field_in_pipedrive(
         elif "not found" in str(e).lower() and "field" in str(e).lower():
             error_msg += f". Field '{field}' was not found for entity type '{entity_type}'. Check the field key."
         
-        return format_tool_response(False, error_message=error_msg, data=response_data)
+        return format_tool_response(False, error_message=error_msg)
     except ValueError as e:
         error_msg = f"Invalid parameter: {str(e)}"
         logger.error(f"ValueError in tool 'search_item_field_in_pipedrive': {str(e)}")
         return format_tool_response(False, error_message=error_msg)
     except Exception as e:
-        error_msg = f"An unexpected error occurred during field search: {str(e)}"
         logger.exception(
             f"Unexpected error in tool 'search_item_field_in_pipedrive' for term '{term}': {str(e)}"
         )
-        return format_tool_response(False, error_message=error_msg)
+        return format_tool_response(False, error_message="An unexpected internal error occurred")

@@ -1,4 +1,5 @@
-from typing import Optional
+import json
+from typing import Any, Dict, Optional
 
 from mcp.server.fastmcp import Context
 from pydantic import ValidationError
@@ -9,10 +10,10 @@ from pipedrive.api.features.shared.conversion.id_conversion import convert_id_st
 from pipedrive.api.features.shared.utils import format_tool_response, format_validation_error
 from pipedrive.api.pipedrive_api_error import PipedriveAPIError
 from pipedrive.api.pipedrive_context import PipedriveMCPContext
-from pipedrive.mcp_instance import mcp
+from pipedrive.api.features.tool_decorator import tool
 
 
-@mcp.tool("create_deal_in_pipedrive")
+@tool("deals")
 async def create_deal_in_pipedrive(
     ctx: Context,
     title: str,
@@ -27,13 +28,15 @@ async def create_deal_in_pipedrive(
     expected_close_date: Optional[str] = None,
     visible_to_str: Optional[str] = None,
     probability: Optional[str] = None,
-    lost_reason: Optional[str] = None
+    lost_reason: Optional[str] = None,
+    custom_fields_str: Optional[str] = None,
 ):
     """Creates a new deal in Pipedrive CRM.
 
     This tool creates a new deal with the specified attributes. A deal represents a sales
     opportunity in Pipedrive CRM and can be linked to persons, organizations, and products.
-    
+    Custom fields can also be set during creation.
+
     Format requirements:
     - title: Required name for the deal
     - value: Numeric value (e.g. "1000" or "1500.50")
@@ -41,12 +44,18 @@ async def create_deal_in_pipedrive(
     - *_id_str: Numeric ID strings (e.g. "123")
     - expected_close_date: ISO date format YYYY-MM-DD (e.g. "2025-12-31")
     - visible_to_str: Visibility level ID ("0"=private, "1"=shared, "3"=team, "7"=company)
-    
+    - custom_fields_str: JSON string of custom field key-value pairs (e.g. '{"hash_key": "value"}')
+
     Stage and Pipeline Relationships:
     - If stage_id_str is provided, the deal will be placed in that stage
     - If pipeline_id_str is provided, the deal will be placed in that pipeline's first stage
     - If both are provided, the stage must belong to the specified pipeline
-    
+
+    Custom Fields:
+    - Custom fields are identified by their hash key (e.g. "70611bbbfcc9f8cd920a20e34577586062873c5b")
+    - Pass them as a JSON object string mapping field keys to their values
+    - Values can be strings, numbers, or null
+
     Example usage:
     ```
     create_deal_in_pipedrive(
@@ -56,7 +65,8 @@ async def create_deal_in_pipedrive(
         person_id_str="123",
         org_id_str="456",
         stage_id_str="7",
-        expected_close_date="2025-06-30"
+        expected_close_date="2025-06-30",
+        custom_fields_str='{"70611bbbfcc9f8cd920a20e34577586062873c5b": "https://example.com"}'
     )
     ```
 
@@ -75,6 +85,7 @@ async def create_deal_in_pipedrive(
     visible_to_str: Optional[str] = None - Visibility setting (0=private, 1=shared, 3=team, 7=company)
     probability: Optional[str] = None - Deal success probability percentage (0-100)
     lost_reason: Optional[str] = None - Reason for losing the deal (only if status is 'lost')
+    custom_fields_str: Optional[str] = None - JSON string of custom field key-value pairs (e.g. '{"field_key": "value"}')
     """
     # Log inputs with appropriate redaction of sensitive data
     logger.debug(
@@ -97,8 +108,31 @@ async def create_deal_in_pipedrive(
     visible_to_str = None if visible_to_str == "" else visible_to_str
     probability = None if probability == "" else probability
     lost_reason = None if lost_reason == "" else lost_reason
-    
+    custom_fields_str = None if custom_fields_str == "" else custom_fields_str
+
     pd_mcp_ctx: PipedriveMCPContext = ctx.request_context.lifespan_context
+
+    # Parse custom fields JSON string
+    custom_fields: Optional[Dict[str, Any]] = None
+    if custom_fields_str is not None:
+        try:
+            custom_fields = json.loads(custom_fields_str)
+            if not isinstance(custom_fields, dict):
+                error_message = format_validation_error(
+                    "custom_fields_str", custom_fields_str,
+                    "Must be a JSON object (dictionary).",
+                    '{"field_key": "value"}'
+                )
+                logger.error(error_message)
+                return format_tool_response(False, error_message=error_message)
+        except json.JSONDecodeError as e:
+            error_message = format_validation_error(
+                "custom_fields_str", custom_fields_str,
+                f"Must be valid JSON. Parse error: {str(e)}",
+                '{"field_key": "value"}'
+            )
+            logger.error(error_message)
+            return format_tool_response(False, error_message=error_message)
 
     # Validate date format
     if expected_close_date:
@@ -236,7 +270,9 @@ async def create_deal_in_pipedrive(
         logger.debug(f"Prepared payload for deal creation: {safe_log_payload}")
         
         # Call the Pipedrive API using the deals client
-        created_deal = await pd_mcp_ctx.pipedrive_client.deals.create_deal(**payload)
+        created_deal = await pd_mcp_ctx.pipedrive_client.deals.create_deal(
+            **payload, custom_fields=custom_fields
+        )
         
         logger.info(
             f"Successfully created deal '{title}' with ID: {created_deal.get('id')}"
@@ -258,5 +294,5 @@ async def create_deal_in_pipedrive(
             f"Unexpected error creating deal '{title}': {str(e)}"
         )
         return format_tool_response(
-            False, error_message=f"An unexpected error occurred: {str(e)}"
+            False, error_message="An unexpected internal error occurred"
         )

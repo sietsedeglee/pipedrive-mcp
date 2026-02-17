@@ -61,10 +61,10 @@ async def get_lead_sources_from_pipedrive(ctx: Context) -> str:
         logger.error(
             f"PipedriveAPIError in tool 'get_lead_sources_from_pipedrive': {str(e)} - Response Data: {e.response_data}"
         )
-        return format_tool_response(False, error_message=str(e), data=e.response_data)
+        return format_tool_response(False, error_message=str(e))
     except Exception as e:
         # Handle errors
         logger.exception(
             f"Unexpected error in tool 'get_lead_sources_from_pipedrive': {str(e)}"
         )
-        return format_tool_response(False, error_message=f"An unexpected error occurred: {str(e)}")
+        return format_tool_response(False, error_message="An unexpected internal error occurred")

@@ -20,8 +20,6 @@ class TestPipedriveSettings:
         # Check default values
         assert settings.base_url == "https://api.pipedrive.com/v2"
         assert settings.timeout == 30
-        assert settings.retry_attempts == 3
-        assert settings.retry_backoff == 0.5
         assert settings.verify_ssl is True
         assert settings.log_requests is False
         assert settings.log_responses is False
@@ -102,50 +100,6 @@ class TestPipedriveSettings:
 
         assert "Timeout must be positive" in str(excinfo.value)
 
-    def test_retry_attempts_validation(self):
-        """Test validation for retry_attempts field."""
-        # Negative retry attempts
-        with pytest.raises(ValidationError) as excinfo:
-            PipedriveSettings(
-                api_token="test_token_12345678901234567890",
-                company_domain="testcompany",
-                retry_attempts=-1,
-            )
-
-        assert "Retry attempts cannot be negative" in str(excinfo.value)
-
-        # Excessive retry attempts
-        with pytest.raises(ValidationError) as excinfo:
-            PipedriveSettings(
-                api_token="test_token_12345678901234567890",
-                company_domain="testcompany",
-                retry_attempts=11,
-            )
-
-        assert "Retry attempts should not exceed 10" in str(excinfo.value)
-
-    def test_retry_backoff_validation(self):
-        """Test validation for retry_backoff field."""
-        # Negative backoff factor
-        with pytest.raises(ValidationError) as excinfo:
-            PipedriveSettings(
-                api_token="test_token_12345678901234567890",
-                company_domain="testcompany",
-                retry_backoff=-0.1,
-            )
-
-        assert "Retry backoff factor cannot be negative" in str(excinfo.value)
-
-        # Excessive backoff factor
-        with pytest.raises(ValidationError) as excinfo:
-            PipedriveSettings(
-                api_token="test_token_12345678901234567890",
-                company_domain="testcompany",
-                retry_backoff=5.1,
-            )
-
-        assert "Retry backoff factor should not exceed 5" in str(excinfo.value)
-
     @patch.dict(
         os.environ,
         {
@@ -153,8 +107,6 @@ class TestPipedriveSettings:
             "PIPEDRIVE_COMPANY_DOMAIN": "envtestcompany",
             "PIPEDRIVE_BASE_URL": "https://custom.api.com",
             "PIPEDRIVE_TIMEOUT": "60",
-            "PIPEDRIVE_RETRY_ATTEMPTS": "5",
-            "PIPEDRIVE_RETRY_BACKOFF": "2.0",
             "VERIFY_SSL": "false",
             "PIPEDRIVE_LOG_REQUESTS": "true",
             "PIPEDRIVE_LOG_RESPONSES": "true",
@@ -168,8 +120,6 @@ class TestPipedriveSettings:
         assert settings.company_domain == "envtestcompany"
         assert settings.base_url == "https://custom.api.com"
         assert settings.timeout == 60
-        assert settings.retry_attempts == 5
-        assert settings.retry_backoff == 2.0
         assert settings.verify_ssl is False
         assert settings.log_requests is True
         assert settings.log_responses is True
@@ -180,8 +130,6 @@ class TestPipedriveSettings:
             "PIPEDRIVE_API_TOKEN": "test_token_12345678901234567890",
             "PIPEDRIVE_COMPANY_DOMAIN": "envtestcompany",
             "PIPEDRIVE_TIMEOUT": "invalid",
-            "PIPEDRIVE_RETRY_ATTEMPTS": "not_a_number",
-            "PIPEDRIVE_RETRY_BACKOFF": "bad_float",
         },
     )
     def test_from_env_with_invalid_numeric_values(self):
@@ -190,8 +138,6 @@ class TestPipedriveSettings:
 
         # Should use default values when conversion fails
         assert settings.timeout == 30
-        assert settings.retry_attempts == 3
-        assert settings.retry_backoff == 0.5
 
     @patch.dict(
         os.environ,
@@ -211,8 +157,6 @@ class TestPipedriveSettings:
         # Default values for missing environment variables
         assert settings.base_url == "https://api.pipedrive.com/v2"
         assert settings.timeout == 30
-        assert settings.retry_attempts == 3
-        assert settings.retry_backoff == 0.5
         assert settings.verify_ssl is True
         assert settings.log_requests is False
         assert settings.log_responses is False

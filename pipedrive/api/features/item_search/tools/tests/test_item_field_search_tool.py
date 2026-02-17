@@ -269,7 +269,7 @@ class TestSearchItemFieldInPipedrive:
         result_dict = json.loads(result)
         assert result_dict["success"] is False
         assert "API error" in result_dict["error"]
-        assert result_dict["data"] == error_response
+        assert result_dict["data"] is None
     
     async def test_search_field_with_unexpected_error(self, mock_registry, mock_context):
         """Test handling unexpected errors"""
@@ -288,4 +288,4 @@ class TestSearchItemFieldInPipedrive:
         # Assert
         result_dict = json.loads(result)
         assert result_dict["success"] is False
-        assert "An unexpected error occurred" in result_dict["error"]
+        assert "An unexpected internal error occurred" in result_dict["error"]

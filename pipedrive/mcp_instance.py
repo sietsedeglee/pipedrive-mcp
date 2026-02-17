@@ -1,12 +1,8 @@
 import os
-from typing import List, Optional
 
-from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
 
-from .api.pipedrive_context import pipedrive_lifespan  # Relative import
-
-load_dotenv()
+from .api.pipedrive_context import pipedrive_lifespan
 
 
 # Use 127.0.0.1 as the default host instead of 0.0.0.0 for better security

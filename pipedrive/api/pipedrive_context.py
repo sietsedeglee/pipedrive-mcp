@@ -7,7 +7,7 @@ from mcp.server.fastmcp import FastMCP
 
 from log_config import logger
 from pipedrive.api.pipedrive_client import PipedriveClient
-from pipedrive.pipedrive_config import settings
+from pipedrive.pipedrive_config import get_settings
 
 
 @dataclass
@@ -19,7 +19,8 @@ class PipedriveMCPContext:
 async def pipedrive_lifespan(server: FastMCP) -> AsyncIterator[PipedriveMCPContext]:
     logger.info("Attempting to initialize Pipedrive MCP Context...")
 
-    # Use the settings singleton to get configuration
+    settings = get_settings()
+
     if not settings.verify_ssl:
         logger.warning("SSL verification is disabled. This should only be used in development environments.")
 

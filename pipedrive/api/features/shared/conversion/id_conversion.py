@@ -1,7 +1,6 @@
 import re
 import uuid
 from typing import Optional, Tuple, Union
-from datetime import datetime, timedelta
 
 
 def convert_id_string(id_str: Optional[str], field_name: str, 

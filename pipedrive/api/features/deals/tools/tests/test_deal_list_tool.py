@@ -145,7 +145,7 @@ class TestListDealsTool:
 
         # Check that the tool handles invalid limit by returning an error
         assert response["success"] is False
-        assert "An unexpected error occurred" in response["error"]
+        assert "An unexpected internal error occurred" in response["error"]
 
         # Verify that list_deals was called with the default limit
         list_deals_mock = mock_context.request_context.lifespan_context.pipedrive_client.deals.list_deals
@@ -178,4 +178,4 @@ class TestListDealsTool:
         # Verify error response
         assert response["success"] is False
         assert "API Error: Invalid filter ID" in response["error"]
-        assert response["data"] == error_data
+        assert response["data"] is None

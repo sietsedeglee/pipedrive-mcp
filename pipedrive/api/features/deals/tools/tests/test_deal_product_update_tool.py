@@ -324,4 +324,4 @@ class TestUpdateProductInDealTool:
         # Verify error response
         assert response["success"] is False
         assert "API Error: Product attachment not found" in response["error"]
-        assert response["data"] == error_data
+        assert response["data"] is None

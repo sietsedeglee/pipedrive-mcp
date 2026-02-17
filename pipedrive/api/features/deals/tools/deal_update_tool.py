@@ -1,4 +1,5 @@
-from typing import Optional
+import json
+from typing import Any, Dict, Optional
 
 from mcp.server.fastmcp import Context
 from pydantic import ValidationError
@@ -9,10 +10,10 @@ from pipedrive.api.features.shared.conversion.id_conversion import convert_id_st
 from pipedrive.api.features.shared.utils import format_tool_response, format_validation_error
 from pipedrive.api.pipedrive_api_error import PipedriveAPIError
 from pipedrive.api.pipedrive_context import PipedriveMCPContext
-from pipedrive.mcp_instance import mcp
+from pipedrive.api.features.tool_decorator import tool
 
 
-@mcp.tool("update_deal_in_pipedrive")
+@tool("deals")
 async def update_deal_in_pipedrive(
     ctx: Context,
     id_str: str,
@@ -29,13 +30,14 @@ async def update_deal_in_pipedrive(
     visible_to_str: Optional[str] = None,
     probability: Optional[str] = None,
     lost_reason: Optional[str] = None,
+    custom_fields_str: Optional[str] = None,
 ) -> str:
     """Updates an existing deal in the Pipedrive CRM.
 
     This tool updates a deal identified by its ID. You must provide at least one field to update.
     It can modify basic information like title and value, as well as the deal's relationships,
-    stage, status, and other attributes.
-    
+    stage, status, and other attributes. Custom fields can also be updated.
+
     Format requirements:
     - id_str: Required numeric ID of the deal to update (e.g. "123")
     - value: Numeric value (e.g. "1000" or "1500.50")
@@ -44,16 +46,22 @@ async def update_deal_in_pipedrive(
     - expected_close_date: ISO date format YYYY-MM-DD (e.g. "2025-12-31")
     - visible_to_str: Visibility level ID ("0"=private, "1"=shared, "3"=team, "7"=company)
     - probability: Integer between 0-100 (e.g. "75")
-    
+    - custom_fields_str: JSON string of custom field key-value pairs (e.g. '{"hash_key": "value"}')
+
     Stage and Pipeline Relationships:
     - When updating stage_id_str and/or pipeline_id_str, ensure the stage belongs to the pipeline
     - Changing just the pipeline_id will place the deal in the first stage of that pipeline
     - Changing just the stage_id will update the pipeline_id automatically to match the stage's pipeline
-    
+
     Status and Lost Reason:
     - status can be "open", "won", or "lost"
     - lost_reason can only be provided when status is "lost"
-    
+
+    Custom Fields:
+    - Custom fields are identified by their hash key (e.g. "70611bbbfcc9f8cd920a20e34577586062873c5b")
+    - Pass them as a JSON object string mapping field keys to their values
+    - Values can be strings, numbers, or null to clear a field
+
     Example usage:
     ```
     update_deal_in_pipedrive(
@@ -61,7 +69,8 @@ async def update_deal_in_pipedrive(
         title="Updated software license deal",
         value="7500",
         status="won",
-        stage_id_str="3"
+        stage_id_str="3",
+        custom_fields_str='{"70611bbbfcc9f8cd920a20e34577586062873c5b": "https://example.com"}'
     )
     ```
 
@@ -81,6 +90,7 @@ async def update_deal_in_pipedrive(
     visible_to_str: Optional[str] = None - Visibility setting (0=private, 1=shared, 3=team, 7=company)
     probability: Optional[str] = None - Deal success probability percentage (0-100)
     lost_reason: Optional[str] = None - Reason for losing the deal (only if status is 'lost')
+    custom_fields_str: Optional[str] = None - JSON string of custom field key-value pairs (e.g. '{"field_key": "value"}')
     """
     logger.debug(
         f"Tool 'update_deal_in_pipedrive' ENTERED with raw args: "
@@ -102,8 +112,31 @@ async def update_deal_in_pipedrive(
     visible_to_str = None if visible_to_str == "" else visible_to_str
     probability = None if probability == "" else probability
     lost_reason = None if lost_reason == "" else lost_reason
+    custom_fields_str = None if custom_fields_str == "" else custom_fields_str
 
     pd_mcp_ctx: PipedriveMCPContext = ctx.request_context.lifespan_context
+
+    # Parse custom fields JSON string
+    custom_fields: Optional[Dict[str, Any]] = None
+    if custom_fields_str is not None:
+        try:
+            custom_fields = json.loads(custom_fields_str)
+            if not isinstance(custom_fields, dict):
+                error_message = format_validation_error(
+                    "custom_fields_str", custom_fields_str,
+                    "Must be a JSON object (dictionary).",
+                    '{"field_key": "value"}'
+                )
+                logger.error(error_message)
+                return format_tool_response(False, error_message=error_message)
+        except json.JSONDecodeError as e:
+            error_message = format_validation_error(
+                "custom_fields_str", custom_fields_str,
+                f"Must be valid JSON. Parse error: {str(e)}",
+                '{"field_key": "value"}'
+            )
+            logger.error(error_message)
+            return format_tool_response(False, error_message=error_message)
 
     # Convert string IDs to integers
     deal_id, id_error = convert_id_string(id_str, "deal_id")
@@ -205,7 +238,7 @@ async def update_deal_in_pipedrive(
     if all(param is None for param in [
         title, value_float, currency, person_id, org_id, status,
         owner_id, stage_id, pipeline_id, expected_close_date,
-        visible_to, probability_int, lost_reason
+        visible_to, probability_int, lost_reason, custom_fields
     ]):
         error_message = "At least one field must be provided for updating a deal"
         logger.error(error_message)
@@ -254,7 +287,8 @@ async def update_deal_in_pipedrive(
             pipeline_id=pipeline_id,
             visible_to=visible_to,
             probability=probability_int,
-            lost_reason=lost_reason
+            lost_reason=lost_reason,
+            custom_fields=custom_fields,
         )
 
         logger.info(f"Successfully updated deal with ID: {deal_id}")
@@ -269,11 +303,11 @@ async def update_deal_in_pipedrive(
         logger.error(
             f"PipedriveAPIError in tool 'update_deal_in_pipedrive' for ID '{id_str}': {str(e)}"
         )
-        return format_tool_response(False, error_message=str(e), data=e.response_data)
+        return format_tool_response(False, error_message=str(e))
     except Exception as e:
         logger.exception(
             f"Unexpected error in tool 'update_deal_in_pipedrive' for ID '{id_str}': {str(e)}"
         )
         return format_tool_response(
-            False, error_message=f"An unexpected error occurred: {str(e)}"
+            False, error_message="An unexpected internal error occurred"
         )

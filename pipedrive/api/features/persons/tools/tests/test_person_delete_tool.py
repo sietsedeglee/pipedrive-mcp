@@ -137,5 +137,4 @@ class TestDeletePersonTool:
         assert result_data["success"] is False
         assert "error" in result_data
         assert "API Error" in result_data["error"]
-        assert "data" in result_data
-        assert result_data["data"]["error"] == "The requested person does not exist"
+        assert result_data["data"] is None

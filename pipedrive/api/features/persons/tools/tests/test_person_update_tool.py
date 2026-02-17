@@ -271,8 +271,7 @@ class TestUpdatePersonTool:
         assert result_data["success"] is False
         assert "error" in result_data
         assert "API Error" in result_data["error"]
-        assert "data" in result_data
-        assert result_data["data"]["error"] == "Failed to update person"
+        assert result_data["data"] is None
     
     @pytest.mark.asyncio
     async def test_update_person_value_error(self, mock_pipedrive_client):

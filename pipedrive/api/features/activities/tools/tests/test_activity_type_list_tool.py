@@ -138,5 +138,4 @@ class TestActivityTypeListTool:
             
             # Verify the error response
             assert result_dict["success"] is False
-            assert "An unexpected error occurred" in result_dict["error"]
-            assert error_message in result_dict["error"]
+            assert "An unexpected internal error occurred" in result_dict["error"]

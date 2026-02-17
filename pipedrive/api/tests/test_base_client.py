@@ -24,7 +24,16 @@ def mock_http_client():
 
 class TestBaseClient:
     """Tests for the BaseClient class"""
-    
+
+    @pytest.fixture(autouse=True)
+    def mock_settings(self):
+        """Mock get_settings to avoid needing real env vars"""
+        mock_settings_obj = MagicMock()
+        mock_settings_obj.log_requests = False
+        mock_settings_obj.log_responses = False
+        with patch('pipedrive.api.base_client.get_settings', return_value=mock_settings_obj):
+            yield
+
     def test_init_with_valid_params(self, mock_http_client):
         """Test initializing with valid parameters"""
         client = BaseClient(

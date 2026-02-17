@@ -303,5 +303,5 @@ async def create_activity_in_pipedrive(
             f"Unexpected error creating activity '{subject}': {str(e)}"
         )
         return format_tool_response(
-            False, error_message=f"An unexpected error occurred: {str(e)}"
+            False, error_message="An unexpected internal error occurred"
         )

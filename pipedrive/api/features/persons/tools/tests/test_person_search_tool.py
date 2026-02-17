@@ -262,5 +262,4 @@ class TestSearchPersonsTool:
         assert result_data["success"] is False
         assert "error" in result_data
         assert "API Error" in result_data["error"]
-        assert "data" in result_data
-        assert result_data["data"]["error"] == "Search failed"
+        assert result_data["data"] is None

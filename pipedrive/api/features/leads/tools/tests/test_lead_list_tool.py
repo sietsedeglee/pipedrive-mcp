@@ -115,4 +115,4 @@ class TestLeadListTool:
         # Assertions
         assert result_dict["success"] is False
         assert "error" in result_dict
-        assert "API Error" in result_dict["error"]
+        assert "An unexpected internal error occurred" in result_dict["error"]

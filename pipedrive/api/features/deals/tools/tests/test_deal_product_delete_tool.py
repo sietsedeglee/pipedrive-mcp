@@ -122,7 +122,7 @@ class TestDeleteProductFromDealTool:
         # Verify error response
         assert response["success"] is False
         assert "API Error: Product attachment not found" in response["error"]
-        assert response["data"] == error_data
+        assert response["data"] is None
 
     @pytest.mark.asyncio
     async def test_delete_product_from_deal_unexpected_error(self, mock_context):
@@ -142,4 +142,4 @@ class TestDeleteProductFromDealTool:
 
         # Verify error response
         assert response["success"] is False
-        assert "An unexpected error occurred" in response["error"]
+        assert "An unexpected internal error occurred" in response["error"]

@@ -233,4 +233,4 @@ class TestSearchDealsTool:
         # Verify error response
         assert response["success"] is False
         assert "API Error: Invalid search term" in response["error"]
-        assert response["data"] == error_data
+        assert response["data"] is None

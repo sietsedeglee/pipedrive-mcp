@@ -7,10 +7,10 @@ from pipedrive.api.features.item_search.models.search_result import ItemSearchRe
 from pipedrive.api.features.shared.utils import format_tool_response, safe_split_to_list, sanitize_inputs
 from pipedrive.api.pipedrive_api_error import PipedriveAPIError
 from pipedrive.api.pipedrive_context import PipedriveMCPContext
-from pipedrive.mcp_instance import mcp
+from pipedrive.api.features.tool_decorator import tool
 
 
-@mcp.tool()
+@tool("item_search")
 async def search_items_in_pipedrive(
     ctx: Context,
     term: str,
@@ -250,14 +250,13 @@ async def search_items_in_pipedrive(
         elif "invalid field" in str(e).lower():
             error_msg += ". Check that all specified fields are valid for the selected item types."
         
-        return format_tool_response(False, error_message=error_msg, data=response_data)
+        return format_tool_response(False, error_message=error_msg)
     except ValueError as e:
         error_msg = f"Invalid parameter: {str(e)}"
         logger.error(f"ValueError in tool 'search_items_in_pipedrive': {str(e)}")
         return format_tool_response(False, error_message=error_msg)
     except Exception as e:
-        error_msg = f"An unexpected error occurred during search: {str(e)}"
         logger.exception(
             f"Unexpected error in tool 'search_items_in_pipedrive' for term '{term}': {str(e)}"
         )
-        return format_tool_response(False, error_message=error_msg)
+        return format_tool_response(False, error_message="An unexpected internal error occurred")

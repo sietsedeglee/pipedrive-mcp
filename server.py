@@ -22,7 +22,7 @@ feature_config = FeatureConfig()
 
 async def main():
     transport = os.getenv("TRANSPORT", "sse")
-    server_host = os.getenv("HOST", "0.0.0.0")
+    server_host = os.getenv("HOST", "127.0.0.1")
     server_port = int(os.getenv("PORT", "8152"))
     
     # Log enabled features

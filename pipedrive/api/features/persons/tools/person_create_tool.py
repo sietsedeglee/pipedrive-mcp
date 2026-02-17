@@ -179,11 +179,11 @@ async def create_person_in_pipedrive(
         logger.error(
             f"PipedriveAPIError in tool 'create_person_in_pipedrive' for '{name}': {str(e)} - Response Data: {e.response_data}"
         )
-        return format_tool_response(False, error_message=str(e), data=e.response_data)
+        return format_tool_response(False, error_message=str(e))
     except Exception as e:
         logger.exception(
             f"Unexpected error in tool 'create_person_in_pipedrive' for '{name}': {str(e)}"
         )
         return format_tool_response(
-            False, error_message=f"An unexpected error occurred: {str(e)}"
+            False, error_message="An unexpected internal error occurred"
         )

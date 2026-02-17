@@ -1,11 +1,12 @@
 import json
+import logging
 from typing import Any, Dict, Optional
 
 import httpx
 
 from log_config import logger
 from pipedrive.api.pipedrive_api_error import PipedriveAPIError
-from pipedrive.pipedrive_config import settings
+from pipedrive.pipedrive_config import get_settings
 
 
 class BaseClient:
@@ -87,47 +88,36 @@ class BaseClient:
             }
             params_to_send.update(filtered_query_params)
 
-        headers = {}
-        if json_payload:
-            headers["Content-Type"] = "application/json"
+        settings = get_settings()
 
-        logger.debug(f"BaseClient Request: {method} {url}")
-        if params_to_send:
-            logger.debug(f"URL Params: {params_to_send}")
-        if json_payload:
-            logger.debug(
-                f"JSON Payload: {json.dumps(json_payload, indent=2)}"
-            )
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(f"BaseClient Request: {method} {url}")
+            # Redact api_token from logged params
+            safe_params = {k: ("[REDACTED]" if k == "api_token" else v) for k, v in params_to_send.items()}
+            logger.debug(f"URL Params: {safe_params}")
+            if json_payload and settings.log_requests:
+                logger.debug(f"JSON Payload: {json.dumps(json_payload, indent=2)}")
 
         try:
             response = await self.http_client.request(
-                method, url, params=params_to_send, json=json_payload, headers=headers
+                method, url, params=params_to_send, json=json_payload
             )
             logger.debug(f"Pipedrive API Response Status: {response.status_code}")
 
-            try:
-                # Attempt to log raw response for better debugging
-                raw_response_text = response.text
-                logger.debug(
-                    f"Pipedrive API Raw Response Text: {raw_response_text[:1000]}..."
-                )
-            except Exception as read_err:
-                logger.warning(f"Could not log raw response text: {read_err}")
+            response.raise_for_status()
 
-            response.raise_for_status()  # Check for HTTP errors
+            response_data = response.json()
 
-            response_data = response.json()  # Parse JSON
-            logger.debug(
-                f"Pipedrive API Parsed JSON Response: {json.dumps(response_data, indent=2)}"
-            )
+            if settings.log_responses and logger.isEnabledFor(logging.DEBUG):
+                logger.debug(f"Pipedrive API Parsed JSON Response: {json.dumps(response_data, indent=2)}")
 
-            if not response_data.get("success"):
+            if "success" in response_data and not response_data["success"]:
                 error_message = response_data.get(
                     "error", "Unknown Pipedrive API error"
                 )
                 error_info = response_data.get("error_info", "")
                 logger.warning(
-                    f"Pipedrive API call not successful: {error_message}, Info: {error_info}"
+                    f"Pipedrive API call not successful: {error_message}"
                 )
                 raise PipedriveAPIError(
                     message=error_message,
@@ -136,38 +126,34 @@ class BaseClient:
                     response_data=response_data,
                 )
 
-            logger.debug("Pipedrive API call successful, success flag was true.")
             return response_data
 
         except httpx.HTTPStatusError as e:
-            error_body_text = e.response.text  # Default to text
             error_details_from_response = None
             try:
-                error_details_from_response = (
-                    e.response.json()
-                )  # Attempt to parse as JSON
+                error_details_from_response = e.response.json()
                 error_message = error_details_from_response.get("error", str(e))
                 error_info = error_details_from_response.get("error_info", "")
             except json.JSONDecodeError:
-                # If not JSON, error_body_text is already set to e.response.text
-                error_message = str(e)  # Use the general HTTP error message
+                error_message = str(e)
                 error_info = "Response body was not valid JSON."
 
             logger.error(
-                f"HTTPStatusError from Pipedrive: {e.response.status_code} - {error_message}. Raw Body: {error_body_text[:500]}..."
+                f"HTTPStatusError from Pipedrive: {e.response.status_code} - {error_message}"
             )
             raise PipedriveAPIError(
                 message=f"HTTP error {e.response.status_code}: {error_message}",
                 status_code=e.response.status_code,
                 error_info=error_info,
-                response_data=error_details_from_response
-                or {"raw_error": error_body_text},
+                response_data=error_details_from_response,
             ) from e
-        except httpx.RequestError as e:  # Network errors, timeouts
+        except httpx.RequestError as e:
             logger.error(f"RequestError during Pipedrive call: {str(e)}")
             raise PipedriveAPIError(message=f"Request failed: {str(e)}") from e
-        except Exception as e:  # Catch-all for other unexpected errors
+        except PipedriveAPIError:
+            raise
+        except Exception as e:
             logger.exception(f"Unexpected error in BaseClient.request: {str(e)}")
             raise PipedriveAPIError(
-                message=f"An unexpected error occurred in request: {str(e)}"
-            )
+                message="An unexpected error occurred during the API request"
+            ) from e

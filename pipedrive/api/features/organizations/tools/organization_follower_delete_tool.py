@@ -7,10 +7,10 @@ from pipedrive.api.features.shared.conversion.id_conversion import convert_id_st
 from pipedrive.api.features.shared.utils import format_tool_response
 from pipedrive.api.pipedrive_api_error import PipedriveAPIError
 from pipedrive.api.pipedrive_context import PipedriveMCPContext
-from pipedrive.mcp_instance import mcp
+from pipedrive.api.features.tool_decorator import tool
 
 
-@mcp.tool()
+@tool("organizations")
 async def delete_follower_from_organization_in_pipedrive(
     ctx: Context,
     organization_id_str: str,
@@ -76,11 +76,11 @@ async def delete_follower_from_organization_in_pipedrive(
         logger.error(
             f"PipedriveAPIError in tool 'delete_follower_from_organization_in_pipedrive' for org ID {organization_id} and follower ID {follower_id}: {str(e)} - Response Data: {e.response_data}"
         )
-        return format_tool_response(False, error_message=str(e), data=e.response_data)
+        return format_tool_response(False, error_message=str(e))
     except Exception as e:
         logger.exception(
             f"Unexpected error in tool 'delete_follower_from_organization_in_pipedrive' for org ID {organization_id} and follower ID {follower_id}: {str(e)}"
         )
         return format_tool_response(
-            False, error_message=f"An unexpected error occurred: {str(e)}"
+            False, error_message="An unexpected internal error occurred"
         )

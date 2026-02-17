@@ -311,4 +311,4 @@ async def update_activity_in_pipedrive(
         return format_tool_response(False, error_message=f"Pipedrive API error: {str(e)}")
     except Exception as e:
         logger.error(f"Unexpected error updating activity {activity_id}: {str(e)}")
-        return format_tool_response(False, error_message=f"An unexpected error occurred: {str(e)}")
+        return format_tool_response(False, error_message="An unexpected internal error occurred")

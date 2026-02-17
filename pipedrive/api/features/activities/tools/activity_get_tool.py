@@ -87,4 +87,4 @@ async def get_activity_from_pipedrive(
         return format_tool_response(False, error_message=f"Pipedrive API error: {str(e)}")
     except Exception as e:
         logger.error(f"Unexpected error getting activity {activity_id}: {str(e)}")
-        return format_tool_response(False, error_message=f"An unexpected error occurred: {str(e)}")
+        return format_tool_response(False, error_message="An unexpected internal error occurred")

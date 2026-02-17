@@ -301,6 +301,75 @@ class TestUpdateDealTool:
         assert call_args["status"] == "lost"
 
     @pytest.mark.asyncio
+    async def test_update_deal_with_custom_fields(self, mock_context):
+        """Test updating a deal with custom fields"""
+        mock_response = {
+            "id": 123,
+            "title": "Deal with custom fields",
+            "custom_fields": {
+                "abc123": "custom value",
+                "def456": 42,
+            },
+        }
+        mock_context.request_context.lifespan_context.pipedrive_client.deals.update_deal.return_value = mock_response
+
+        result = await update_deal_in_pipedrive(
+            mock_context,
+            id_str="123",
+            custom_fields_str='{"abc123": "custom value", "def456": 42}',
+        )
+
+        response = json.loads(result)
+        assert response["success"] is True
+        assert response["data"]["id"] == 123
+
+        update_deal_mock = mock_context.request_context.lifespan_context.pipedrive_client.deals.update_deal
+        update_deal_mock.assert_called_once()
+        call_args = update_deal_mock.call_args[1]
+        assert call_args["custom_fields"] == {"abc123": "custom value", "def456": 42}
+
+    @pytest.mark.asyncio
+    async def test_update_deal_custom_fields_only(self, mock_context):
+        """Test updating a deal with only custom fields (no standard fields)"""
+        mock_response = {"id": 123}
+        mock_context.request_context.lifespan_context.pipedrive_client.deals.update_deal.return_value = mock_response
+
+        result = await update_deal_in_pipedrive(
+            mock_context,
+            id_str="123",
+            custom_fields_str='{"field_key": "value"}',
+        )
+
+        response = json.loads(result)
+        assert response["success"] is True
+
+    @pytest.mark.asyncio
+    async def test_update_deal_invalid_custom_fields_json(self, mock_context):
+        """Test updating a deal with invalid JSON for custom fields"""
+        result = await update_deal_in_pipedrive(
+            mock_context,
+            id_str="123",
+            custom_fields_str="not valid json",
+        )
+
+        response = json.loads(result)
+        assert response["success"] is False
+        assert "Must be valid JSON" in response["error"]
+
+    @pytest.mark.asyncio
+    async def test_update_deal_custom_fields_not_object(self, mock_context):
+        """Test updating a deal with non-object JSON for custom fields"""
+        result = await update_deal_in_pipedrive(
+            mock_context,
+            id_str="123",
+            custom_fields_str='["not", "an", "object"]',
+        )
+
+        response = json.loads(result)
+        assert response["success"] is False
+        assert "Must be a JSON object" in response["error"]
+
+    @pytest.mark.asyncio
     async def test_update_deal_api_error(self, mock_context):
         """Test handling of API errors"""
         # Set up the mock to raise an API error
@@ -327,4 +396,4 @@ class TestUpdateDealTool:
         # Verify error response
         assert response["success"] is False
         assert "API Error: Deal not found" in response["error"]
-        assert response["data"] == error_data
+        assert response["data"] is None

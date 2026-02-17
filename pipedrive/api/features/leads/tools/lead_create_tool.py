@@ -235,10 +235,10 @@ async def create_lead_in_pipedrive(
         logger.error(
             f"PipedriveAPIError in tool 'create_lead_in_pipedrive' for '{title}': {str(e)} - Response Data: {e.response_data}"
         )
-        return format_tool_response(False, error_message=str(e), data=e.response_data)
+        return format_tool_response(False, error_message=str(e))
     except Exception as e:
         # Handle other errors
         logger.exception(
             f"Unexpected error in tool 'create_lead_in_pipedrive' for '{title}': {str(e)}"
         )
-        return format_tool_response(False, error_message=f"An unexpected error occurred: {str(e)}")
+        return format_tool_response(False, error_message="An unexpected internal error occurred")
